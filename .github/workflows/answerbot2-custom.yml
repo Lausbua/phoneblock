@@ -74,6 +74,7 @@ jobs:
           trap 'docker logs "$name" || true; docker rm -fv "$name" || true' EXIT
           docker run -d --name "$name" \
             -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=0 \
+            -e PHONEBLOCK_TEST_NUMBERS=776,123,456 \
             -e PHONEBLOCK_WEB_BIND=127.0.0.1 "$IMAGE:latest"
           ready=no
           for i in $(seq 1 30); do
@@ -85,6 +86,7 @@ jobs:
           done
           test "$ready" = yes
           test "$(docker exec "$name" printenv PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX)" = 0
+          test "$(docker exec "$name" printenv PHONEBLOCK_TEST_NUMBERS)" = 776,123,456
           status=0
           docker run --rm -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=invalid "$IMAGE:latest" || status=$?
           test "$status" -eq 1

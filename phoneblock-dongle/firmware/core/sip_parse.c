@@ -443,6 +443,37 @@ bool looks_dialable(const char *number)
     return *number >= '0' && *number <= '9';
 }
 
+bool sip_is_test_caller(const char *raw_user, bool enabled)
+{
+    if (!enabled || !raw_user || !*raw_user) return false;
+
+    // Preserve the original FRITZ!Box test-call behavior on all platforms.
+    if (*raw_user == '*') return true;
+
+#ifndef ESP_PLATFORM
+    // Compare the unmodified SIP From user, never a normalized number.
+    // Only numeric extensions (1–15 digits), without wildcards, qualify.
+    size_t len = strlen(raw_user);
+    if (len > 15 || strspn(raw_user, "0123456789") != len) return false;
+
+    const char *entry = getenv("PHONEBLOCK_TEST_NUMBERS");
+    while (entry && *entry) {
+        const char *end = strchr(entry, ',');
+        if (!end) end = entry + strlen(entry);
+        const char *first = entry;
+        const char *last = end;
+        while (first < last && (*first == ' ' || *first == '\t')) first++;
+        while (last > first && (last[-1] == ' ' || last[-1] == '\t')) last--;
+        if ((size_t)(last - first) == len && memcmp(first, raw_user, len) == 0) {
+            return true;
+        }
+        // Empty or malformed entries never match a numeric caller.
+        entry = *end == ',' ? end + 1 : end;
+    }
+#endif
+    return false;
+}
+
 // PBX mode is opt-in on Linux (including Answerbot2 Docker). Keep ESP32
 // and installations without the variable on the upstream code path.
 static const char *additional_number_prefix(void)

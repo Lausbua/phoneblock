@@ -19,7 +19,8 @@ RUN groupadd --system --gid 101 phoneblock \
 
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/phoneblock-dongle-entrypoint
 ENV PHONEBLOCK_PLATFORM="Linux; Docker" \
-    PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=""
+    PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX="" \
+    PHONEBLOCK_TEST_NUMBERS=""
 VOLUME /var/lib/phoneblock
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s \

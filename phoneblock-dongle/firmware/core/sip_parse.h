@@ -141,6 +141,12 @@ bool is_known_contact(const char *display);
 // (*21#...), and anything that doesn't start with a digit or '+'.
 bool looks_dialable(const char *number);
 
+// Test-call mode must be enabled. Existing '*' caller IDs qualify on every
+// platform. On Linux, PHONEBLOCK_TEST_NUMBERS additionally lists exact raw
+// numeric SIP caller IDs (1–15 digits), comma-separated, optional surrounding
+// spaces/tabs. No normalization, wildcard or substring matches.
+bool sip_is_test_caller(const char *raw_user, bool enabled);
+
 // Normalize a phone number to E.164 international form. `dial_prefix` is
 // the country of the line in "+NN" form (config_dial_prefix()) and is only
 // consulted for the national case — with "+44" for a UK line:

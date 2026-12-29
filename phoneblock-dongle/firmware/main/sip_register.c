@@ -1421,7 +1421,9 @@ static verdict_t check_invite_caller(const char *req, int req_len,
     // internal phone, without blacklisting a real external number.
     // Toggleable in the web UI under Spam-Ansage; default comes from
     // CONFIG_SIP_TEST_FORCE_SPAM_STAR_NUMBERS until the user changes it.
-    if (config_accept_test_calls() && raw_user[0] == '*') {
+    // Linux containers additionally support exact numeric test extensions
+    // via PHONEBLOCK_TEST_NUMBERS; check before normalization and reporting.
+    if (sip_is_test_caller(raw_user, config_accept_test_calls())) {
         pb_log_warn(TAG, "TEST MODE: caller '%s' forced to SPAM", raw_user);
         stats_prepare_assessed(spam, raw_user, display, called, VERDICT_SPAM,
                                PB_ASSESS_TEST);

@@ -130,6 +130,10 @@ int main(void)
 
     stats_counters_t counters;
     check_blocked(&ctx, "<sip:*123@127.0.0.1>", "*123", "", PB_ASSESS_TEST);
+    REQUIRE(setenv("PHONEBLOCK_TEST_NUMBERS", "776,123,456", 1) == 0);
+    check_blocked(&ctx, "<sip:776@127.0.0.1>", "776", "", PB_ASSESS_TEST);
+    check_blocked(&ctx, "<sip:123@127.0.0.1>", "123", "", PB_ASSESS_TEST);
+    REQUIRE(unsetenv("PHONEBLOCK_TEST_NUMBERS") == 0);
     stats_snapshot_counters(&counters);
     REQUIRE(counters.total_calls == 0);    // a test call does not count
     check_blocked(&ctx, "\"Gewinnspiel Nord\" <sip:+4930701701@127.0.0.1>", "+4930701701",

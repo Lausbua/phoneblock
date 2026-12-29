@@ -60,6 +60,50 @@ Wenn externe Anrufe gemischt mit und ohne Amtskennziffer eintreffen, muss
 zunächst die Telefonanlage/SIP-Quelle vereinheitlicht werden. Keine
 Ländercode-Heuristik oder geratenen Sonderfälle.
 
+### Zusätzliche Testnummern
+
+Optional in Unraid oder Docker Compose setzen:
+
+```yaml
+environment:
+  PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX: "0"
+  PHONEBLOCK_TEST_NUMBERS: "776,123,456"
+```
+
+**Die Webinterface-Option „Lokale Testanrufe annehmen“ muss aktiv sein.**
+Ist sie ausgeschaltet, werden sowohl die konfigurierte ENV-Liste als auch
+die bisherigen Sternchen-Testanrufe ignoriert. Die Option wird weiterhin
+über das Webinterface gesteuert; die ENV-Liste aktiviert sie nicht automatisch.
+
+- Kommagetrennte Liste mit 1–15 ASCII-Ziffern je Testnummer; optional
+  Leerzeichen/Tabulatoren um die Einträge. Leere/ungültige Einträge
+  matchen nicht. Leere/nicht gesetzte Variable lässt nur den
+  bisherigen Sternchen-Modus bei aktivierter Option zu.
+- Exakter Vergleich der SIP-From-Anruferkennung **vor** der
+  Amtskennziffer- und E.164-Normalisierung; 776 entspricht nicht 0776,
+  +49776 oder 7760. Führende Nullen bleiben beim Vergleich erhalten.
+- Der Testpfad läuft weiterhin vor der Spam-Abfrage, markiert
+  `PB_ASSESS_TEST`, zählt nicht als normaler Spam-Anruf und ruft
+  keine PhoneBlock-Spam-Meldung auf.
+- Keine IP-/SIP-Authentifizierungsprüfung zusätzlich zur bestehenden
+  Anrufverarbeitung. Der Testmodus ist keine Sicherheitsgrenze:
+  Anruferkennungen können gefälscht sein. Nur vertrauenswürdige
+  SIP-Anlagen nutzen und die Option nach dem Test wieder ausschalten.
+- Die neue Liste gilt nur auf Linux (Answerbot2); ESP32 bleibt unverändert.
+
+| SIP-From | Weboption an | Weboption aus |
+| --- | --- | --- |
+| 776 | Test | normaler Prüfpfad |
+| 123 | Test | normaler Prüfpfad |
+| 7760 | normaler Prüfpfad | normaler Prüfpfad |
+| **622 | Test | normaler Prüfpfad |
+
+Wenn der frühere Amtskennziffer-Patch bereits eingespielt wurde, verwende
+nur `answerbot2-testnummern-update.patch`. Andernfalls verwende den
+kombinierten `answerbot2-amtskennziffer-testnummern.patch` oder das
+gleichnamige ZIP mit allen geänderten Dateien. Nie beide Patches auf
+demselben Ausgangsstand anwenden.
+
 ## 2. Patch auf deinen Fork anwenden (Git Bash, Linux)
 
 Falls noch nicht ausgecheckt:
@@ -78,8 +122,8 @@ hinzufügen, falls er noch nicht existiert.
 
 Den heruntergeladenen Patch neben den Checkout legen:
 ```bash
-git apply --check ../answerbot2-amtskennziffer.patch
-git apply ../answerbot2-amtskennziffer.patch
+git apply --check ../answerbot2-amtskennziffer-testnummern.patch
+git apply ../answerbot2-amtskennziffer-testnummern.patch
 git diff --check
 git status
 ```
@@ -92,7 +136,7 @@ bevorzugen. Im ZIP arbeitet der Entrypoint weiterhin mit Modus 755;
 die Dockerfile erzwingt zusätzlich den Ausführungsmodus beim COPY.
 
 ```bash
-git add phoneblock-dongle/firmware/core/sip_parse.c phoneblock-dongle/firmware/core/sip_parse.h phoneblock-dongle/firmware/test/test_sip_parse.c phoneblock-dongle/docker/entrypoint.sh phoneblock-dongle/docker/Dockerfile.custom phoneblock-dongle/docker/Dockerfile.custom.dockerignore phoneblock-dongle/docker/README.custom.de.md .github/workflows/answerbot2-custom.yml
+git add phoneblock-dongle/firmware/main/sip_register.c phoneblock-dongle/firmware/test/test_invite_linux.c phoneblock-dongle/firmware/core/sip_parse.c phoneblock-dongle/firmware/core/sip_parse.h phoneblock-dongle/firmware/test/test_sip_parse.c phoneblock-dongle/docker/entrypoint.sh phoneblock-dongle/docker/Dockerfile.custom phoneblock-dongle/docker/Dockerfile.custom.dockerignore phoneblock-dongle/docker/README.custom.de.md .github/workflows/answerbot2-custom.yml
 git commit -m "Answerbot2: optional PBX prefix and custom AMD64 Docker build"
 git push -u origin feature/amtskennziffer
 ```
@@ -168,13 +212,14 @@ Answerbot2-Container bearbeiten).
 | Host Path | /mnt/user/appdata/phoneblock-answerbot2 |
 | Container Path | /var/lib/phoneblock |
 | Variable | PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX = 0 |
+| Variable (optional) | PHONEBLOCK_TEST_NUMBERS = 776,123,456 |
 | Variable | TZ = Europe/Berlin |
 | Variable | PHONEBLOCK_WEB_PORT = 8090 (Beispiel, freien Port wählen) |
 | Optional, kurzzeitig zum Test | PHONEBLOCK_LOG_LEVEL = info |
 
 Alternativ auf dem Unraid-Terminal:
 ```bash
-docker run -d --name phoneblock-answerbot2 --network host --restart unless-stopped -v /mnt/user/appdata/phoneblock-answerbot2:/var/lib/phoneblock -e TZ=Europe/Berlin -e PHONEBLOCK_WEB_PORT=8090 -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=0 ghcr.io/lausbua/phoneblock-answerbot2:latest
+docker run -d --name phoneblock-answerbot2 --network host --restart unless-stopped -v /mnt/user/appdata/phoneblock-answerbot2:/var/lib/phoneblock -e TZ=Europe/Berlin -e PHONEBLOCK_WEB_PORT=8090 -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=0 -e PHONEBLOCK_TEST_NUMBERS=776,123,456 ghcr.io/lausbua/phoneblock-answerbot2:latest
 ```
 
 Den Web-Port auf dem Host direkt aufrufen: http://UNRAID-IP:8090/.
@@ -202,7 +247,7 @@ Bei Bedarf das alte Image und die gesicherte Konfiguration als Rollback nutzen.
 Lokal aus dem bereitgestellten Archiv ausgeführt:
 - `make -C phoneblock-dongle/firmware/test test_sip_parse test_phone_norm`
   (GCC, -Wall -Wextra -Werror).
-- test_sip_parse: 289 Tests, 0 Fehler (einschließlich neuer PBX-Fälle).
+- test_sip_parse: 321 Tests, 0 Fehler (PBX-Fälle und Testnummern).
 - test_phone_norm: alle Tests bestanden (unveränderte Sperrlisten-Logik).
 - Docker-Entrypoint: Shell-Syntaxprüfung; ungültige ENV 'abc' Exitcode 1.
 - Workflow als YAML geparst, Patch gegen den Archivstand geprüft.
@@ -211,7 +256,10 @@ Nicht lokal ausgeführt: Debian-Paketbuild, vollständige Linux-Tests, Docker-Bu
 Container-Smoke-Test, GHCR-Publish, Installation auf Unraid, Registrierung an
 der tatsächlichen OpenScape und realer Spam-Abgleich. Docker sowie
 libcjson/libsrtp2/libmicrohttpd-Entwicklungsbibliotheken sind in der
-Bearbeitungsumgebung nicht verfügbar. GitHub Actions soll diese
+Bearbeitungsumgebung nicht verfügbar. Der erweiterte test_invite_linux
+(SIP-Integrationstest mit Testnummern und PB_ASSESS_TEST) konnte deshalb
+nicht kompiliert/ausgeführt werden; er läuft im CI-Linux-Testziel.
+GitHub Actions soll diese
 Build-Schritte prüfen. Es wurde kein Image veröffentlicht und kein Commit
 in den GitHub-Fork geschrieben. Es wird keine tatsächliche Rufnummernvergabe
 oder Kompatibilität aller TK-Anlagen garantiert.

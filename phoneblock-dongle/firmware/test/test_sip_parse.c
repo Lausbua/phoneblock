@@ -764,6 +764,51 @@ static void test_normalize_e164_dial_rules(void)
     expect_normalize("+999", "+99930123456", "030123456");
 }
 
+static void expect_test_caller(bool expected, const char *raw, bool enabled)
+{
+    report_bool("sip_is_test_caller", raw ? raw : "(null)", expected,
+                sip_is_test_caller(raw, enabled));
+}
+
+static void test_manual_test_numbers(void)
+{
+    const char *key = "PHONEBLOCK_TEST_NUMBERS";
+    report_int("unsetenv tests", key, 0, unsetenv(key));
+    expect_test_caller(false, "776", true);
+    expect_test_caller(true, "**622", true);
+    expect_test_caller(false, "**622", false);
+    report_int("setenv tests", key, 0, setenv(key, "776, 123 ,\t456,007, ,77*,bad", 1));
+    expect_test_caller(true, "776", true);
+    expect_test_caller(true, "123", true);
+    expect_test_caller(true, "456", true);
+    expect_test_caller(true, "007", true);
+    expect_test_caller(false, "7", true);
+    expect_test_caller(false, "77", true);
+    expect_test_caller(false, "7760", true);
+    expect_test_caller(false, "0776", true);
+    expect_test_caller(false, "+49776", true);
+    expect_test_caller(false, " 776", true);
+    expect_test_caller(false, "77*", true);
+    expect_test_caller(false, "bad", true);
+    expect_test_caller(false, "anonymous", true);
+    expect_test_caller(false, "", true);
+    expect_test_caller(false, NULL, true);
+    expect_test_caller(false, "776", false);
+    expect_test_caller(true, "*21#", true);
+    expect_test_caller(false, "*21#", false);
+
+    report_int("setenv tests limits", key, 0,
+               setenv(key, ",123456789012345,1234567890123456,, 88 9", 1));
+    expect_test_caller(true, "123456789012345", true);
+    expect_test_caller(false, "1234567890123456", true);
+    expect_test_caller(false, "889", true);
+    expect_test_caller(false, "88 9", true);
+    report_int("setenv tests empty", key, 0, setenv(key, "", 1));
+    expect_test_caller(false, "776", true);
+    expect_test_caller(true, "**622", true);
+    report_int("unsetenv tests", key, 0, unsetenv(key));
+}
+
 static void test_normalize_e164_pbx(void)
 {
     const char *key = "PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX";
@@ -947,6 +992,7 @@ int main(void)
     test_normalize_e164_foreign();
     test_normalize_e164_dial_rules();
     test_normalize_e164_pbx();
+    test_manual_test_numbers();
     test_same_call_id();
     test_parse_sdp();
     test_parse_sdp_crypto();
