@@ -13,3 +13,11 @@
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+    Fork modifications (Answerbot2, Lausbua/phoneblock):
+    Copyright (C) 2026 Lausbua (fork-specific contributions only).
+    Modified since 2026-12-29: PBX prefix normalization, local test numbers,
+    SIP BYE Digest authentication, and custom Linux/AMD64 Docker packaging.
+    These contributions are provided under GPL-3.0-or-later.
+    Upstream copyright and license notices remain in effect.
+    Source: https://github.com/Lausbua/phoneblock/tree/feature/amtskennziffer

@@ -13,6 +13,50 @@ Der Spam-Filter für dein Telefon (FRITZ!Box oder Mobil) - keine Kosten, keine Z
 * [API für Entwickler](https://phoneblock.net/phoneblock/api)
 * [Spende für den Betrieb von PhoneBlock](https://phoneblock.net/phoneblock/support)
 
+
+## Über diesen Fork
+
+**Dies ist ein unabhängiger, inoffizieller Fork von PhoneBlock.** Das Originalprojekt stammt von Bernhard Haumacher und der PhoneBlock-Community. Vielen Dank an alle Mitwirkenden für ihre Arbeit!
+
+- Originalprojekt (Upstream): [haumacher/phoneblock](https://github.com/haumacher/phoneblock)
+- Offizielle Website: [phoneblock.net](https://phoneblock.net/)
+- Fork und Quellcode: [Lausbua/phoneblock](https://github.com/Lausbua/phoneblock/tree/feature/amtskennziffer)
+- Eigene Docker-Version: [ghcr.io/lausbua/phoneblock-answerbot2](https://github.com/Lausbua/phoneblock/pkgs/container/phoneblock-answerbot2)
+- [Dokumentation der Erweiterungen und Installation](https://github.com/Lausbua/phoneblock/blob/feature/amtskennziffer/phoneblock-dongle/docker/README.custom.de.md)
+
+### Änderungen im Fork (seit 29.12.2026)
+
+Die eigenen Anpassungen befinden sich im Branch `feature/amtskennziffer` und betreffen den nativen, in C implementierten Answerbot2 für Linux/Docker:
+
+- Optionale Entfernung einer zusätzlichen Amtskennziffer über `PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX` und anschließende E.164-Rufnummernnormalisierung.
+- Konfigurierbare lokale Testnummern über `PHONEBLOCK_TEST_NUMBERS`, die nur bei aktivierter Option „Lokale Testanrufe annehmen“ berücksichtigt werden.
+- SIP-Digest-Authentifizierung beim Beenden von Gesprächen (BYE nach 401/407), insbesondere für TK-Anlagen wie OpenScape Business.
+- Eigener AMD64-Docker-Build mit automatisierten Tests.
+
+Dieser Fork ist kein offizielles Release des Originalprojekts. Eine Unterstützung oder Freigabe durch den ursprünglichen Entwickler wird nicht behauptet. Fragen zu den Fork-spezifischen Änderungen bitte im [Issue-Tracker des Forks](https://github.com/Lausbua/phoneblock/issues) stellen.
+
+### Lizenz und Nutzung
+
+Der ursprüngliche PhoneBlock-Quellcode steht gemäß [COPYRIGHT](COPYRIGHT) unter der **GNU General Public License, Version 3 oder (nach Wahl) einer späteren Version (GPL-3.0-or-later)**.
+
+Die eigenen Beiträge in diesem Fork (© 2026 Lausbua) werden, soweit dafür eigene Urheberrechte bestehen, unter derselben Lizenz bereitgestellt. Sie dürfen nach Maßgabe der GPL verwendet, untersucht, verändert und weiterverbreitet werden. Die Urheber- und Lizenzhinweise des Originalprojekts und weiterer Rechteinhaber bleiben erhalten. Die Software wird ohne Gewährleistung nach Maßgabe der GPL bereitgestellt.
+
+Der vollständige Lizenztext befindet sich in [LICENSE.md](LICENSE.md). Bei Weitergabe von Binärversionen gelten insbesondere die Verpflichtungen zur Bereitstellung des entsprechenden Quellcodes einschließlich der erforderlichen Build- und Installationsskripte.
+
+**Quellcode zum Docker-Image:** Jedes vom eigenen Workflow veröffentlichte Image ist zusätzlich zu `latest` mit der Git-Commit-ID getaggt. Die zugehörige Commit-ID befindet sich im Image-Label `org.opencontainers.image.revision`. Sie lässt sich beispielsweise so ermitteln:
+
+```bash
+docker image inspect ghcr.io/lausbua/phoneblock-answerbot2:latest --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+```
+
+Der zu genau diesem Image gehörende Quellcode ist über `https://github.com/Lausbua/phoneblock/tree/<COMMIT>` bzw. als Archiv über `https://github.com/Lausbua/phoneblock/archive/<COMMIT>.tar.gz` erhältlich (ersetze `<COMMIT>` durch die Commit-ID). Die Build-Anleitung und der Workflow befinden sich im Repository. Die Lizenzbedingungen von separat enthaltenen Drittkomponenten bleiben unberührt.
+
+Die GPL-Lizenz der Software gewährt keine zusätzlichen Rechte an der PhoneBlock-Datenbank, den Inhalten der offiziellen Website oder Marken. Für diese gelten die jeweiligen gesonderten Lizenz- und Nutzungsbedingungen des Rechteinhabers; siehe [offizielle Website](https://phoneblock.net/).
+
+---
+
+Die nachfolgende Beschreibung stammt aus dem Originalprojekt.
+
 ## Wie funktioniert PhoneBlock?
 
 Mit dem PhoneBlock Adressbuch kannst Du unerwünschte Anrufe an Deiner FRITZ!Box oder Mobiltelefon blockieren. 
@@ -58,6 +102,29 @@ The Spam-Filter for your Phone (FRITZ!Box oder mobile) - no cost, no additional 
 * [Questions and answers about PhoneBlock](https://phoneblock.net/phoneblock/faq)
 * [API for developers](https://phoneblock.net/phoneblock/api)
 * [Donate to support PhoneBlock](https://phoneblock.net/phoneblock/support)
+
+
+## About this fork
+
+**This is an independent, unofficial fork of PhoneBlock**, originally developed by Bernhard Haumacher and the PhoneBlock community. Many thanks to all upstream contributors!
+
+- Upstream: [haumacher/phoneblock](https://github.com/haumacher/phoneblock)
+- Official website: [phoneblock.net](https://phoneblock.net/)
+- Fork source: [Lausbua/phoneblock – feature/amtskennziffer](https://github.com/Lausbua/phoneblock/tree/feature/amtskennziffer)
+- Custom image: [ghcr.io/lausbua/phoneblock-answerbot2](https://github.com/Lausbua/phoneblock/pkgs/container/phoneblock-answerbot2)
+- [Custom build and installation documentation (German)](https://github.com/Lausbua/phoneblock/blob/feature/amtskennziffer/phoneblock-dongle/docker/README.custom.de.md)
+
+The fork-specific modifications since 29 December 2026 include optional PBX access-prefix removal and E.164 normalization, configurable local test numbers subject to the existing test-call setting, SIP BYE Digest authentication after 401/407, and a custom AMD64 Docker build of the C-based Answerbot2. This is not an official upstream release or an endorsement by the original authors.
+
+### License and source code
+
+The original PhoneBlock software and the fork-specific contributions (© 2026 Lausbua, to the extent covered by the contributor's copyright) are provided under the GNU General Public License version 3 or, at your option, any later version (GPL-3.0-or-later). The software may be used, modified and redistributed under the terms of this license and is provided without warranty as specified therein. All upstream and third-party notices remain applicable. See [LICENSE.md](LICENSE.md) and [COPYRIGHT](COPYRIGHT).
+
+For each published custom Docker image, the matching source revision is the image's commit tag or the value of the `org.opencontainers.image.revision` label. The source and build scripts can be obtained from `https://github.com/Lausbua/phoneblock/tree/<COMMIT>` or `https://github.com/Lausbua/phoneblock/archive/<COMMIT>.tar.gz`. Redistribution of binaries is subject to the GPL's corresponding-source requirements. Third-party components, PhoneBlock database content, website content and trademarks remain subject to their own applicable terms.
+
+---
+
+The description below is from the upstream project.
 
 ## How does PhoneBlock work?
 

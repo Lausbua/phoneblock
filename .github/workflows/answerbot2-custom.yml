@@ -64,6 +64,9 @@ jobs:
           docker build --platform linux/amd64 \
             -f phoneblock-dongle/docker/Dockerfile.custom \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.url=https://github.com/Lausbua/phoneblock/tree/$GITHUB_SHA" \
+            --label "org.opencontainers.image.documentation=https://github.com/Lausbua/phoneblock/blob/$GITHUB_SHA/README.md" \
+            --label "org.opencontainers.image.description=Unofficial PhoneBlock fork (GPL-3.0-or-later). Source: https://github.com/Lausbua/phoneblock/archive/$GITHUB_SHA.tar.gz" \
             -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" phoneblock-dongle
           test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE:latest")" = amd64
 

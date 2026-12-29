@@ -1,9 +1,14 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: phoneblock-dongle
 Source: https://github.com/haumacher/phoneblock
+Comment: Unofficial fork modifications since 2026-12-29
+ by Lausbua: PBX prefix normalization, local test numbers,
+ SIP BYE Digest authentication and custom Docker packaging.
+ Fork source: https://github.com/Lausbua/phoneblock/tree/feature/amtskennziffer
 
 Files: *
 Copyright: 2021-2026 Bernhard Haumacher and PhoneBlock contributors
+ 2026 Lausbua (fork-specific contributions only)
 License: GPL-3+
  This package is free software; you may redistribute it and/or modify it
  under the terms of the GNU General Public License version 3, or (at your
