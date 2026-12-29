@@ -764,6 +764,42 @@ static void test_normalize_e164_dial_rules(void)
     expect_normalize("+999", "+99930123456", "030123456");
 }
 
+static void test_normalize_e164_pbx(void)
+{
+    const char *key = "PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX";
+    report_int("setenv PBX", key, 0, setenv(key, "0", 1));
+    expect_normalize_de("+4917612345678", "0017612345678");
+    expect_normalize_de("+31612345678", "00031612345678");
+    expect_normalize_de("+31123456789", "00031123456789");
+    expect_normalize_de("+4917612345678", "0004917612345678");
+    expect_normalize_de("+4917612345678", "017612345678");
+    expect_normalize_de("+31612345678", "+31612345678");
+    expect_normalize_de("+31612345678", "0+31612345678");
+    expect_normalize_de("+4930123456", "0 (030) 123-456");
+    expect_normalize_de("+491234567890123", "+491234567890123"); // 15 digits
+    expect_normalize_de("", "+4912345678901234"); // 16 digits
+    expect_normalize_de("", "000031612345678"); // strip one only
+    expect_normalize_de("", "00176abc");
+    expect_normalize_de("", "+031612345678");
+    expect_normalize_de("", "000");
+    expect_normalize_de("", "0");
+    expect_normalize_de("", "+");
+    expect_normalize_de("", "001761234567890123456789012345678901234567890123456789");
+    expect_normalize_de("**622", "**622");
+    expect_normalize_de("anonymous", "anonymous");
+    expect_normalize(NULL, "", "0017612345678");
+    expect_normalize("+", "", "0017612345678");
+    expect_normalize("+39", "+390612345678", "00612345678");
+    char small[8];
+    normalize_e164("0017612345678", small, sizeof(small), "+49");
+    report_str("PBX short buffer", "0017612345678", "", small);
+
+    report_int("setenv empty", key, 0, setenv(key, "", 1));
+    expect_normalize_de("+17612345678", "0017612345678");
+    report_int("unsetenv PBX", key, 0, unsetenv(key));
+    expect_normalize_de("+17612345678", "0017612345678");
+}
+
 static void test_same_call_id(void)
 {
     expect_same_call_id(true,  "abc@host", "abc@host");
@@ -887,6 +923,7 @@ static void test_pcm_to_alaw(void)
 
 int main(void)
 {
+    unsetenv("PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX");
     test_parse_method();
     test_parse_status_code();
     test_parse_reason_phrase();
@@ -909,6 +946,7 @@ int main(void)
     test_normalize_de();
     test_normalize_e164_foreign();
     test_normalize_e164_dial_rules();
+    test_normalize_e164_pbx();
     test_same_call_id();
     test_parse_sdp();
     test_parse_sdp_crypto();

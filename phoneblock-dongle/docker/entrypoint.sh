@@ -10,6 +10,14 @@
 # so the health check finds the web UI.
 set -eu
 
+# An empty value disables PBX mode; refuse mistyped prefixes at startup.
+case "${PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX:-}" in
+    *[!0-9]*)
+        echo "PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX must contain only digits." >&2
+        exit 1
+        ;;
+esac
+
 state=/var/lib/phoneblock
 config="$state/dongle.conf"
 

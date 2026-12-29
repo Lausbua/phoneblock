@@ -1,0 +1,101 @@
+name: Answerbot2 custom (AMD64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - feature/amtskennziffer
+    paths:
+      - 'phoneblock-dongle/**'
+      - '.github/workflows/answerbot2-custom.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: answerbot2-custom-publish
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'Lausbua/phoneblock'
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/lausbua/phoneblock-answerbot2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure upstream firmware version tag is reachable
+        run: |
+          if ! git describe --tags --match 'dongle-v*' >/dev/null 2>&1; then
+            git fetch --tags https://github.com/haumacher/phoneblock.git
+          fi
+          git describe --tags --match 'dongle-v*'
+
+      - name: Test SIP normalization and barring regression
+        run: |
+          make -C phoneblock-dongle/firmware/test test_sip_parse test_phone_norm
+          phoneblock-dongle/firmware/test/test_sip_parse
+          phoneblock-dongle/firmware/test/test_phone_norm
+
+      - name: Build and test Debian Trixie package from fork
+        run: |
+          rm -rf phoneblock-dongle/dist
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD":/src -w /src/phoneblock-dongle debian:trixie \
+            debian/ci-build.sh --test
+          shopt -s nullglob
+          packages=(phoneblock-dongle/dist/phoneblock-dongle_*_amd64.deb)
+          test "${#packages[@]}" -eq 1
+          test "$(dpkg-deb -f "${packages[0]}" Architecture)" = amd64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: answerbot2-debian-amd64
+          path: phoneblock-dongle/dist/phoneblock-dongle_*_amd64.deb
+          if-no-files-found: error
+
+      - name: Build custom Docker image
+        run: |
+          docker build --platform linux/amd64 \
+            -f phoneblock-dongle/docker/Dockerfile.custom \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" phoneblock-dongle
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE:latest")" = amd64
+
+      - name: Smoke test container and environment
+        run: |
+          set -eu
+          name=answerbot2-smoke
+          trap 'docker logs "$name" || true; docker rm -fv "$name" || true' EXIT
+          docker run -d --name "$name" \
+            -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=0 \
+            -e PHONEBLOCK_WEB_BIND=127.0.0.1 "$IMAGE:latest"
+          ready=no
+          for i in $(seq 1 30); do
+            if docker exec "$name" curl -fsS http://127.0.0.1:8080/health; then
+              ready=yes
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = yes
+          test "$(docker exec "$name" printenv PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX)" = 0
+          status=0
+          docker run --rm -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=invalid "$IMAGE:latest" || status=$?
+          test "$status" -eq 1
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish only after successful tests
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

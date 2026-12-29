@@ -164,8 +164,12 @@ bool looks_dialable(const char *number);
 // arrives from the Fritz!Box in canonical form, so unlike a hand-typed
 // barring entry (see phone_normalise) there is nothing to guess.
 //
-// The prefix is passed in rather than read from config so the unit stays
-// pure and host-testable; callers use config_dial_prefix().
+// Callers pass config_dial_prefix(). On Linux only, an optional numeric
+// PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX environment variable enables PBX
+// mode: remove one matching access prefix (not from '+' numbers) before
+// normalizing, and reject malformed or overlong external numbers with
+// empty output. In this mode non-plus caller IDs are assumed to come from
+// the PBX, not from a mixture of prefixed and unprefixed 00 numbers.
 void normalize_e164(const char *raw, char *out, int cap, const char *dial_prefix);
 
 // Case-insensitive compare of two non-empty Call-IDs. Returns false if

@@ -1,0 +1,5 @@
+**
+!dist/
+!dist/phoneblock-dongle_*_amd64.deb
+!docker/
+!docker/entrypoint.sh
