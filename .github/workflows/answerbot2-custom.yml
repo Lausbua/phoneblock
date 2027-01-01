@@ -6,6 +6,7 @@ on:
     branches:
       - master
       - feature/amtskennziffer
+      - feature/pbx-review-test
     paths:
       - 'phoneblock-dongle/**'
       - '.github/workflows/answerbot2-custom.yml'
@@ -15,7 +16,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: answerbot2-custom-publish
+  group: answerbot2-custom-publish-${{ github.ref_name == 'feature/pbx-review-test' && 'test' || 'stable' }}
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       IMAGE: ghcr.io/lausbua/phoneblock-answerbot2
+      TAG: ${{ github.ref_name == 'feature/pbx-review-test' && 'pbx-review-test' || 'latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,8 +69,8 @@ jobs:
             --label "org.opencontainers.image.url=https://github.com/Lausbua/phoneblock/tree/$GITHUB_SHA" \
             --label "org.opencontainers.image.documentation=https://github.com/Lausbua/phoneblock/blob/$GITHUB_SHA/README.md" \
             --label "org.opencontainers.image.description=Unofficial PhoneBlock fork (GPL-3.0-or-later). Source: https://github.com/Lausbua/phoneblock/archive/$GITHUB_SHA.tar.gz" \
-            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" phoneblock-dongle
-          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE:latest")" = amd64
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:$TAG" phoneblock-dongle
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE:$TAG")" = amd64
 
       - name: Smoke test container and environment
         run: |
@@ -78,7 +80,7 @@ jobs:
           docker run -d --name "$name" \
             -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=0 \
             -e PHONEBLOCK_TEST_NUMBERS=776,123,456 \
-            -e PHONEBLOCK_WEB_BIND=127.0.0.1 "$IMAGE:latest"
+            -e PHONEBLOCK_WEB_BIND=127.0.0.1 "$IMAGE:$TAG"
           ready=no
           for i in $(seq 1 30); do
             if docker exec "$name" curl -fsS http://127.0.0.1:8080/health; then
@@ -91,7 +93,7 @@ jobs:
           test "$(docker exec "$name" printenv PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX)" = 0
           test "$(docker exec "$name" printenv PHONEBLOCK_TEST_NUMBERS)" = 776,123,456
           status=0
-          docker run --rm -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=invalid "$IMAGE:latest" || status=$?
+          docker run --rm -e PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX=invalid "$IMAGE:$TAG" || status=$?
           test "$status" -eq 1
 
       - uses: docker/login-action@v3
@@ -103,4 +105,4 @@ jobs:
       - name: Publish only after successful tests
         run: |
           docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$TAG"

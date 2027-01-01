@@ -1,9 +1,11 @@
 # Answerbot2 für Lausbua/phoneblock – Amtskennziffer im Docker-Container
 
-**Basis:** Nutzer-ZIP `phoneblock-master.zip`, Archiv-Kommentar/Upstream-Commit
+**Basis:** Der Fork basiert auf Upstream-Commit
 `de4a7d94d6a3c98c46b385be299b0d0b297c48ce` (28.12.2026).
-Der Git-Patch ist für diesen Stand erstellt. Auf einem abweichenden Fork-Stand
-zuerst `git apply --check` ausführen. Die Änderungen sind nicht in GitHub gepusht.
+Diese Überarbeitung integriert den Review zu PR #963 in den Fork mit
+Testnummern und SIP-BYE-Digest-Authentifizierung.
+Für den Testbranch `feature/pbx-review-test` veröffentlicht der Workflow
+das Image mit dem Tag `pbx-review-test` statt `latest`.
 
 ## 1. Was geändert wird
 
@@ -14,10 +16,12 @@ kein Java-Answerbot, keine Änderung an PhoneHash.java, keine Datenbank.
 `firmware/main/sip_register.c` vor der lokalen Sperrlisten-/Whitelist-Abfrage
 und der Serverabfrage. Im Linux-Build aktiviert eine nichtleere numerische
 Umgebungsvariable `PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX` den TK-Anlagen-Modus.
-Der Docker-Entrypoint weist nichtnumerische Werte mit Exitcode 1 zurück.
-Die Variable wird bei der Normalisierung ausgelesen; eine Änderung in Unraid
-erfordert das Neuerstellen des Containers. Standard: leer (bisheriger Codepfad).
-Auf ESP32 ist die neue Einstellung deaktiviert.
+Der Linux-Einstiegspunkt `main_linux.c` liest und validiert die Variable
+beim Start, auch unter Debian ohne Docker. Ungültige Werte werden mit
+Fehlermeldung und Exitcode 1 abgelehnt. Die SIP-Logik entfernt die
+Amtskennziffer vor der unveränderten `normalize_e164()`-Funktion.
+Eine Änderung in Unraid erfordert das Neuerstellen des Containers.
+Standard: leer (bisheriger Codepfad). Auf ESP32 ist die Einstellung deaktiviert.
 Die Landesvorwahl stammt weiterhin aus der Konfiguration (Deutschland: +49).
 
 | Eingehende SIP-ID | Ausgabe bei ENV=0, Land +49 |
@@ -26,12 +30,12 @@ Die Landesvorwahl stammt weiterhin aus der Konfiguration (Deutschland: +49).
 | 00031123456789 | +31123456789 |
 | 00031612345678 | +31612345678 |
 | 0004917612345678 | +4917612345678 |
-| 017612345678 | +4917612345678 |
+| 100 | 100 (interne Nebenstelle, keine Rufnummernabfrage) |
 | +31612345678 | +31612345678 |
 | 0+31612345678 | +31612345678 |
 | 0 (030) 123-456 | +4930123456 |
-| 000031612345678 | leer (ungültige internationale ID) |
-| +4912345678901234 | leer (mehr als 15 Ziffern) |
+| 000031612345678 | 000031612345678 (ungültig, keine Rufnummernabfrage) |
+| +4912345678901234 | +4912345678901234 (zu lang, keine Rufnummernabfrage) |
 | **622 | **622 (interne Kennung, nicht E.164) |
 
 Die aktivierte Funktion entfernt höchstens ein konfiguriertes Präfix und
@@ -40,11 +44,12 @@ internationale Zugangskennzahl vor nationaler Verkehrsausscheidungsziffer.
 Bereits mit Plus beginnende Nummern werden nicht von der Amtskennziffer
 befreit, wohl aber von üblichen Trennzeichen. Externe Ergebnisse müssen
 mit '+' beginnen, danach 2–15 ASCII-Ziffern enthalten und dürfen nicht mit
-'+0' beginnen. Bei ungültigem Ergebnis oder zu kleinem Zielpuffer wird der
-leere String ausgegeben (keine Rufnummernabfrage). Das ist eine
-**syntaktische E.164-Prüfung**, keine Prüfung real vergebener Landes- und
-Teilnehmerrufnummern. Interne und anonyme Identitäten behalten die bisherige
-Behandlung. Die separate Normalisierung handgetippter Fritz!Box-Sperreinträge
+'+0' beginnen. Bei ungültigem Ergebnis wird die ursprüngliche SIP-ID (innerhalb der
+vorhandenen Puffergrenzen) im Anrufprotokoll angezeigt, ohne Rufnummernabfrage.
+Nicht mit '+' beginnende Nummern ohne Amtskennziffer gelten als interne
+Nebenstellen. Das ist eine **syntaktische E.164-Prüfung**, keine Prüfung
+real vergebener Landes- und Teilnehmerrufnummern. Anonyme Identitäten behalten
+die bisherige Behandlung. Die separate Normalisierung handgetippter Fritz!Box-Sperreinträge
 und CardDAV-Kontakte (`phone_norm.c`) bleibt bewusst unverändert.
 Bekannte Kontakte können weiterhin ohne Serverabfrage mit der rohen ID
 protokolliert werden (Upstream-Verhalten).
@@ -98,6 +103,11 @@ die bisherigen Sternchen-Testanrufe ignoriert. Die Option wird weiterhin
 | 7760 | normaler Prüfpfad | normaler Prüfpfad |
 | **622 | Test | normaler Prüfpfad |
 
+Im PBX-Modus bleibt eine nicht als Test ausgewählte interne Nebenstelle
+ohne Amtskennziffer im Anrufprotokoll sichtbar, ohne Rufnummernabfrage.
+
+### Ältere Installationsschritte (historisch)
+
 Wenn der frühere Amtskennziffer-Patch bereits eingespielt wurde, verwende
 nur `answerbot2-testnummern-update.patch`. Andernfalls verwende den
 kombinierten `answerbot2-amtskennziffer-testnummern.patch` oder das
@@ -143,9 +153,14 @@ git push -u origin feature/amtskennziffer
 
 ## 3. Automatisierter Build auf GitHub (ohne Docker Hub Token)
 
-Der neue Workflow `.github/workflows/answerbot2-custom.yml` ist getrennt von
+Der Workflow `.github/workflows/answerbot2-custom.yml` ist getrennt von
 der offiziellen Release-Pipeline. Die Original-Workflow-Dateien und die
 offizielle Dockerfile bleiben unverändert.
+
+Der Branch `feature/pbx-review-test` baut und veröffentlicht separat
+`ghcr.io/lausbua/phoneblock-answerbot2:pbx-review-test` und den Commit-Tag.
+Der Tag `latest` bleibt beim Test unverändert. Nach erfolgreicher Überprüfung
+kann ein normaler Build von `feature/amtskennziffer` den stabilen Tag aktualisieren.
 
 1. Auf GitHub im Fork **Actions** öffnen und Workflows bei Bedarf aktivieren.
 2. **Answerbot2 custom (AMD64)** auswählen. Der Push auf
@@ -244,7 +259,7 @@ Bei Bedarf das alte Image und die gesicherte Konfiguration als Rollback nutzen.
 
 ## 6. Verifikation und Grenzen
 
-Lokal aus dem bereitgestellten Archiv ausgeführt:
+Historische Prüfung der ersten Fork-Version aus dem bereitgestellten Archiv:
 - `make -C phoneblock-dongle/firmware/test test_sip_parse test_phone_norm`
   (GCC, -Wall -Wextra -Werror).
 - test_sip_parse: 321 Tests, 0 Fehler (PBX-Fälle und Testnummern).

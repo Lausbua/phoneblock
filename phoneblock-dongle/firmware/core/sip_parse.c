@@ -474,87 +474,57 @@ bool sip_is_test_caller(const char *raw_user, bool enabled)
     return false;
 }
 
-// PBX mode is opt-in on Linux (including Answerbot2 Docker). Keep ESP32
-// and installations without the variable on the upstream code path.
-static const char *additional_number_prefix(void)
+bool strip_pbx_access_prefix(const char *raw, char *out, int cap,
+                             const char *access_prefix)
 {
-#ifdef ESP_PLATFORM
-    return NULL;
-#else
-    const char *prefix = getenv("PHONEBLOCK_ADDITIONAL_NUMBER_PREFIX");
-    return prefix && *prefix && strspn(prefix, "0123456789") == strlen(prefix)
-        ? prefix : NULL;
-#endif
+    if (cap <= 0) return false;
+    int n = 0;
+    for (; *raw; raw++) {
+        if (*raw == ' ' || *raw == '-' || *raw == '(' || *raw == ')' || *raw == '/') continue;
+        if (n >= cap - 1) goto invalid; // Never look up a truncated identity.
+        out[n++] = *raw;
+    }
+    out[n] = '\0';
+
+    // In PBX mode, non-plus identities without the configured access prefix
+    // are internal extensions. Canonical '+' identities are never stripped.
+    if (out[0] != '+') {
+        size_t len = strlen(access_prefix);
+        if (!len || strncmp(out, access_prefix, len) != 0) goto invalid;
+        memmove(out, out + len, (size_t)n - len + 1);
+    }
+    if (looks_dialable(out)) return true;
+
+invalid:
+    out[0] = '\0';
+    return false;
 }
 
-// The input has already been compacted. Strip exactly one PBX access
-// prefix before interpreting the national/international dialing grammar.
-// Do not guess whether 00 is already international: on a PBX configured
-// this way, all non-plus external caller IDs carry the access prefix.
-static void normalize_pbx_e164(const char *src, char *out, int cap,
-                               const char *dial_prefix, const char *prefix)
+bool pbx_e164_valid(const char *stripped, const char *normalized,
+                    const char *dial_prefix)
 {
-    out[0] = '\0';
-    size_t prefix_len = strlen(prefix);
-    if (*src != '+' && strncmp(src, prefix, prefix_len) == 0) {
-        src += prefix_len;
-    }
+    size_t len = strlen(normalized);
+    // Format only: '+' followed by 2–15 ASCII digits, starting with 1–9.
+    if (len < 3 || len > 16 || normalized[0] != '+'
+        || normalized[1] < '1' || normalized[1] > '9'
+        || strspn(normalized + 1, "0123456789") != len - 1) return false;
 
-    const dial_rules_t r = dial_rules_for(dial_prefix);
-    const char *cc = dial_prefix && dial_prefix[0] == '+' && dial_prefix[1]
-        ? dial_prefix : NULL;
-    size_t intl_len = strlen(r.intl);
-    size_t trunk_len = strlen(r.trunk);
-
-    if (*src == '+') {
-        cc = "+";
-        src++;
-    } else if (strncmp(src, r.intl, intl_len) == 0) {
-        cc = "+";
-        src += intl_len;
-        if (*src < '1' || *src > '9') return;
-    } else if (trunk_len && strncmp(src, r.trunk, trunk_len) == 0) {
-        src += trunk_len;
-    }
-
-    if (!cc || cc[0] != '+' || !*src ||
-        strspn(src, "0123456789") != strlen(src)) return;
-
-    // E.164 syntax: '+' followed by 2–15 ASCII digits, first digit 1–9.
-    // This is a format check, not a country-specific numbering-plan check.
-    char result[17];
-    int written = snprintf(result, sizeof(result), "%s%s", cc, src);
-    if (written < 3 || written >= (int)sizeof(result) || written >= cap ||
-        result[1] < '1' || result[1] > '9' ||
-        strspn(result + 1, "0123456789") != (size_t)written - 1) return;
-    memcpy(out, result, (size_t)written + 1);
+    // The existing normalizer is intentionally lenient about bare dialling
+    // prefixes. They contain no subscriber digits, so reject them in PBX
+    // mode. Reuse its dial-rules table; do not normalize the number again.
+    const dial_rules_t rules = dial_rules_for(dial_prefix);
+    return strcmp(stripped, rules.intl) != 0 && strcmp(stripped, rules.trunk) != 0;
 }
 
 void normalize_e164(const char *raw, char *out, int cap, const char *dial_prefix)
 {
-    if (cap <= 0) return;
-    const char *prefix = additional_number_prefix();
     char buf[48];
     int n = 0;
-    for (const char *p = raw; *p; p++) {
+    for (const char *p = raw; *p && n < (int)sizeof(buf) - 1; p++) {
         if (*p == ' ' || *p == '-' || *p == '(' || *p == ')' || *p == '/') continue;
-        if (n == (int)sizeof(buf) - 1) {
-            if (prefix) {
-                out[0] = '\0'; // Never look up a truncated caller ID.
-                return;
-            }
-            break;
-        }
         buf[n++] = *p;
     }
     buf[n] = '\0';
-
-    // Preserve internal codes and anonymous caller tokens. Only external
-    // numeric/plus identities get the PBX transformation.
-    if (prefix && (buf[0] == '+' || (buf[0] >= '0' && buf[0] <= '9'))) {
-        normalize_pbx_e164(buf, out, cap, dial_prefix, prefix);
-        return;
-    }
 
     const char *src = buf;
     int w = 0;
